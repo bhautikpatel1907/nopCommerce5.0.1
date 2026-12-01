@@ -7,7 +7,7 @@
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="plugin.json;Views/**/*.cshtml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="plugin.json;logo.png;Views/**/*.cshtml" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../Presentation/Nop.Web/Nop.Web.csproj" />
   </ItemGroup>
   <Target Name="NopTarget" AfterTargets="Build">

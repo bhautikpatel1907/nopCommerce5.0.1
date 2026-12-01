@@ -1,6 +1,9 @@
+@using Nop.Plugin.Misc.CheckoutScenarioTester
+@inject Nop.Web.Framework.UI.INopHtmlHelper NopHtml
 @model Nop.Plugin.Misc.CheckoutScenarioTester.Models.ScenarioModel
 @{
     Layout = "_ConfigurePlugin";
+    NopHtml.SetActiveMenuItemSystemName(CheckoutScenarioTesterDefaults.SystemName);
 }
 
 <script>
