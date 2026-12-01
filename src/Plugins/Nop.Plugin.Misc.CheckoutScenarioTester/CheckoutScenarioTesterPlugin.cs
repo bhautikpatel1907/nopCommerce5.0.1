@@ -38,14 +38,10 @@ public class CheckoutScenarioTesterPlugin : BasePlugin, IMiscPlugin
     {
         await _localizationService.AddOrUpdateLocaleResourceAsync(new Dictionary<string, string>
         {
-            ["Plugins.Misc.CheckoutScenarioTester.Fields.ProductId"] = "Product ID",
-            ["Plugins.Misc.CheckoutScenarioTester.Fields.ProductId.Hint"] = "Enter the numeric ID of a published, shippable product.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.Quantity"] = "Quantity",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.Quantity.Hint"] = "Enter the number of units in the test cart.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.CountryId"] = "Country",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.CountryId.Hint"] = "Select the country for the test shipping address.",
-            ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId"] = "State / province ID (optional)",
-            ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.Hint"] = "Enter the numeric state or province ID for the selected country, if applicable.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.PostalCode"] = "Postal code",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.PostalCode.Hint"] = "Enter the postal code for the test shipping address.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod"] = "Expected shipping method (optional)",
@@ -54,13 +50,11 @@ public class CheckoutScenarioTesterPlugin : BasePlugin, IMiscPlugin
             ["Plugins.Misc.CheckoutScenarioTester.Fields.MinimumRate.Hint"] = "Enter the lowest acceptable quote for the expected method.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.MaximumRate"] = "Maximum expected rate (optional)",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.MaximumRate.Hint"] = "Enter the highest acceptable quote for the expected method.",
-            ["Plugins.Misc.CheckoutScenarioTester.Fields.ProductId.Required"] = "Enter a product ID greater than zero.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.ProductId.Unavailable"] = "Select a published, shippable simple product available to this store and account.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.Quantity.Range"] = "Enter a quantity between 1 and 10,000.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.CountryId.Select"] = "Select a country",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.CountryId.Required"] = "Select a shipping country.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.CountryId.Unavailable"] = "Select a country that permits shipping.",
-            ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.Invalid"] = "Enter a state or province ID greater than zero.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.CountryMismatch"] = "Select a state or province in the shipping country.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.PostalCode.Required"] = "Enter a postal code.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.PostalCode.MaxLength"] = "Enter no more than 30 characters for the postal code.",
@@ -80,6 +74,28 @@ public class CheckoutScenarioTesterPlugin : BasePlugin, IMiscPlugin
             ["Plugins.Misc.CheckoutScenarioTester.Results.NoShippingOptions"] = "The provider returned no shipping options.",
             ["Plugins.Misc.CheckoutScenarioTester.Results.Columns.ShippingMethod"] = "Shipping method",
             ["Plugins.Misc.CheckoutScenarioTester.Results.Columns.Rate"] = "Rate",
+        });
+
+        await InstallSelectionResourcesAsync();
+    }
+
+    /// <summary>
+    /// Registers the locale resources used by the product and state selectors
+    /// </summary>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    protected virtual async Task InstallSelectionResourcesAsync()
+    {
+        await _localizationService.AddOrUpdateLocaleResourceAsync(new Dictionary<string, string>
+        {
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.ProductId"] = "Product",
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.ProductId.Hint"] = "Type at least three characters of a product name or SKU, then select one product.",
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.ProductId.Required"] = "Select a product from the search results.",
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.ProductId.Search"] = "Search by product name or SKU",
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId"] = "State / province (optional)",
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.Hint"] = "Select a state or province for the selected country, if applicable.",
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.Select"] = "Select a state / province",
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.Invalid"] = "Select a valid state or province.",
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.LoadError"] = "States could not be loaded. Reselect the country to try again.",
         });
     }
 
@@ -115,6 +131,8 @@ public class CheckoutScenarioTesterPlugin : BasePlugin, IMiscPlugin
     {
         if (currentVersion == "1.00")
             await InstallLocaleResourcesAsync();
+        else if (currentVersion == "1.01")
+            await InstallSelectionResourcesAsync();
 
         await base.UpdateAsync(currentVersion, targetVersion);
     }

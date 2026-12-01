@@ -38,6 +38,12 @@ public record ScenarioModel : BaseNopModel
     public IList<SelectListItem> Countries { get; set; } = new List<SelectListItem>();
 
     [BindNever]
+    public IList<SelectListItem> States { get; set; } = new List<SelectListItem>();
+
+    [BindNever]
+    public string ProductDisplayName { get; set; }
+
+    [BindNever]
     public string StoreName { get; set; }
 
     [BindNever]

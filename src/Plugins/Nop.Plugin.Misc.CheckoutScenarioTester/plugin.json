@@ -2,7 +2,7 @@
   "Group": "Misc",
   "FriendlyName": "Checkout Scenario Tester",
   "SystemName": "Misc.CheckoutScenarioTester",
-  "Version": "1.01",
+  "Version": "1.02",
   "SupportedVersions": [
     "5.00"
   ],

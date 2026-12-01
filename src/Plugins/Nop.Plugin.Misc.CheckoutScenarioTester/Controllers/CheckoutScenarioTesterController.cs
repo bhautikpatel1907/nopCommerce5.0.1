@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Nop.Core;
 using Nop.Core.Domain.Catalog;
 using Nop.Core.Domain.Common;
+using Nop.Core.Domain.Customers;
 using Nop.Core.Domain.Orders;
 using Nop.Plugin.Misc.CheckoutScenarioTester.Models;
 using Nop.Services.Catalog;
@@ -78,12 +79,101 @@ public class CheckoutScenarioTesterController : BasePluginController
 
         model.Countries.Insert(0, new SelectListItem(await _localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.CountryId.Select"), string.Empty));
 
+        //restore the selected product and destination when the form is redisplayed
+        if (model.ProductId > 0)
+        {
+            var store = await _storeContext.GetCurrentStoreAsync();
+            var customer = await _workContext.GetCurrentCustomerAsync();
+            var product = await _productService.GetProductByIdAsync(model.ProductId);
+            if (await CanUseProductAsync(product, customer, store.Id))
+                model.ProductDisplayName = FormatProductName(product);
+        }
+
+        if (model.CountryId > 0)
+        {
+            foreach (var state in await _stateProvinceService.GetStateProvincesByCountryIdAsync(model.CountryId))
+                model.States.Add(new SelectListItem(state.Name, state.Id.ToString()));
+        }
+
+        model.States.Insert(0, new SelectListItem(await _localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.Select"), string.Empty));
+
         return View("~/Plugins/Misc.CheckoutScenarioTester/Views/Configure.cshtml", model);
+    }
+
+    /// <summary>
+    /// Checks whether a product is eligible for a shipping scenario in the current store
+    /// </summary>
+    protected virtual async Task<bool> CanUseProductAsync(Product product, Customer customer, int storeId)
+    {
+        if (product is null || product.Deleted || !product.Published || !product.IsShipEnabled ||
+            product.ProductType != ProductType.SimpleProduct || product.IsRental || product.CustomerEntersPrice)
+            return false;
+
+        var vendor = await _workContext.GetCurrentVendorAsync();
+
+        return (vendor is null || product.VendorId == vendor.Id) &&
+            await _aclService.AuthorizeAsync(product, customer) &&
+            await _storeMappingService.AuthorizeAsync(product, storeId);
+    }
+
+    /// <summary>
+    /// Formats a product name for the selector, including the SKU when available
+    /// </summary>
+    protected virtual string FormatProductName(Product product)
+    {
+        return string.IsNullOrWhiteSpace(product.Sku) ? product.Name : $"{product.Name} ({product.Sku})";
     }
 
     #endregion
 
     #region Methods
+
+    [HttpGet]
+    [CheckPermission(StandardPermission.Configuration.MANAGE_SHIPPING_SETTINGS)]
+    public virtual async Task<IActionResult> SearchProducts(string term)
+    {
+        term = term?.Trim();
+        if (string.IsNullOrEmpty(term) || term.Length is < 3 or > 100)
+            return Json(Array.Empty<object>());
+
+        var store = await _storeContext.GetCurrentStoreAsync();
+        var customer = await _workContext.GetCurrentCustomerAsync();
+        var vendor = await _workContext.GetCurrentVendorAsync();
+
+        //use the bounded catalog search used by the admin autocomplete
+        var products = await _productService.SearchProductsAsync(pageSize: 30,
+            storeId: store.Id,
+            vendorId: vendor?.Id ?? 0,
+            productType: ProductType.SimpleProduct,
+            keywords: term,
+            searchManufacturerPartNumber: false,
+            searchSku: true);
+
+        var result = new List<object>();
+        foreach (var product in products)
+        {
+            if (!await CanUseProductAsync(product, customer, store.Id))
+                continue;
+
+            result.Add(new { label = FormatProductName(product), productid = product.Id });
+            if (result.Count == 15)
+                break;
+        }
+
+        return Json(result);
+    }
+
+    [HttpGet]
+    [CheckPermission(StandardPermission.Configuration.MANAGE_SHIPPING_SETTINGS)]
+    public virtual async Task<IActionResult> GetStatesByCountryId(int countryId)
+    {
+        var country = await _countryService.GetCountryByIdAsync(countryId);
+        if (country is null || !country.Published || !country.AllowsShipping)
+            return Json(Array.Empty<object>());
+
+        var states = await _stateProvinceService.GetStateProvincesByCountryIdAsync(countryId);
+        return Json(states.Select(state => new { id = state.Id, name = state.Name }).ToList());
+    }
 
     [HttpGet]
     [CheckPermission(StandardPermission.Configuration.MANAGE_SHIPPING_SETTINGS)]
@@ -110,9 +200,7 @@ public class CheckoutScenarioTesterController : BasePluginController
         var store = await _storeContext.GetCurrentStoreAsync();
         var customer = await _workContext.GetCurrentCustomerAsync();
         var product = await _productService.GetProductByIdAsync(model.ProductId);
-        if (product is null || product.Deleted || !product.Published || !product.IsShipEnabled ||
-            product.ProductType != ProductType.SimpleProduct || product.IsRental || product.CustomerEntersPrice ||
-            !await _aclService.AuthorizeAsync(product, customer) || !await _storeMappingService.AuthorizeAsync(product, store.Id))
+        if (!await CanUseProductAsync(product, customer, store.Id))
         {
             ModelState.AddModelError(nameof(model.ProductId), await _localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.ProductId.Unavailable"));
             return await RenderAsync(model);
