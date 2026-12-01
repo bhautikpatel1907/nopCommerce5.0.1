@@ -26,7 +26,7 @@ public record ScenarioModel : BaseNopModel
     public string PostalCode { get; set; }
 
     [NopResourceDisplayName("Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod")]
-    public string ExpectedMethod { get; set; }
+    public int? ExpectedShippingMethodId { get; set; }
 
     [NopResourceDisplayName("Plugins.Misc.CheckoutScenarioTester.Fields.MinimumRate")]
     public decimal? MinimumRate { get; set; }
@@ -42,6 +42,12 @@ public record ScenarioModel : BaseNopModel
 
     [BindNever]
     public string ProductDisplayName { get; set; }
+
+    [BindNever]
+    public IList<SelectListItem> ShippingMethods { get; set; } = new List<SelectListItem>();
+
+    [BindNever]
+    public string CurrencyCode { get; set; }
 
     [BindNever]
     public string StoreName { get; set; }

@@ -36,10 +36,6 @@ public class ScenarioValidator : BaseNopValidator<ScenarioModel>
             .MaximumLength(30)
             .WithMessageAwait(localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.PostalCode.MaxLength"));
 
-        RuleFor(model => model.ExpectedMethod)
-            .MaximumLength(400)
-            .WithMessageAwait(localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.MaxLength"));
-
         RuleFor(model => model.MinimumRate)
             .Must(rate => !rate.HasValue || rate.Value is >= 0m and <= 1000000m)
             .WithMessageAwait(localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.MinimumRate.Range"));

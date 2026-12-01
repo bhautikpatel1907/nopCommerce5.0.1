@@ -45,7 +45,6 @@ public class CheckoutScenarioTesterPlugin : BasePlugin, IMiscPlugin
             ["Plugins.Misc.CheckoutScenarioTester.Fields.PostalCode"] = "Postal code",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.PostalCode.Hint"] = "Enter the postal code for the test shipping address.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod"] = "Expected shipping method (optional)",
-            ["Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.Hint"] = "Enter the shipping method name you expect the provider to return.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.MinimumRate"] = "Minimum expected rate (optional)",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.MinimumRate.Hint"] = "Enter the lowest acceptable quote for the expected method.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.MaximumRate"] = "Maximum expected rate (optional)",
@@ -58,7 +57,6 @@ public class CheckoutScenarioTesterPlugin : BasePlugin, IMiscPlugin
             ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.CountryMismatch"] = "Select a state or province in the shipping country.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.PostalCode.Required"] = "Enter a postal code.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.PostalCode.MaxLength"] = "Enter no more than 30 characters for the postal code.",
-            ["Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.MaxLength"] = "Enter no more than 400 characters for the shipping method.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.RequiredForRateBounds"] = "Enter the shipping method to check against the rate bounds.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.MinimumRate.Range"] = "Enter a minimum rate between 0 and 1,000,000.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.MaximumRate.Range"] = "Enter a maximum rate between 0 and 1,000,000.",
@@ -77,6 +75,7 @@ public class CheckoutScenarioTesterPlugin : BasePlugin, IMiscPlugin
         });
 
         await InstallSelectionResourcesAsync();
+        await InstallShippingMethodResourcesAsync();
     }
 
     /// <summary>
@@ -96,6 +95,20 @@ public class CheckoutScenarioTesterPlugin : BasePlugin, IMiscPlugin
             ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.Select"] = "Select a state / province",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.Invalid"] = "Select a valid state or province.",
             ["Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.LoadError"] = "States could not be loaded. Reselect the country to try again.",
+        });
+    }
+
+    /// <summary>
+    /// Registers the locale resources used by the shipping method selector
+    /// </summary>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    protected virtual async Task InstallShippingMethodResourcesAsync()
+    {
+        await _localizationService.AddOrUpdateLocaleResourceAsync(new Dictionary<string, string>
+        {
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.Hint"] = "Select the shipping method you expect the provider to return.",
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.Select"] = "Select a shipping method",
+            ["Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.Invalid"] = "Select an existing shipping method.",
         });
     }
 
@@ -132,7 +145,12 @@ public class CheckoutScenarioTesterPlugin : BasePlugin, IMiscPlugin
         if (currentVersion == "1.00")
             await InstallLocaleResourcesAsync();
         else if (currentVersion == "1.01")
+        {
             await InstallSelectionResourcesAsync();
+            await InstallShippingMethodResourcesAsync();
+        }
+        else if (currentVersion == "1.02")
+            await InstallShippingMethodResourcesAsync();
 
         await base.UpdateAsync(currentVersion, targetVersion);
     }

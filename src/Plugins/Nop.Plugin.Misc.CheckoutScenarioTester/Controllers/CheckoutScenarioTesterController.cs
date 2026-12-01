@@ -4,6 +4,7 @@ using Nop.Core;
 using Nop.Core.Domain.Catalog;
 using Nop.Core.Domain.Common;
 using Nop.Core.Domain.Customers;
+using Nop.Core.Domain.Directory;
 using Nop.Core.Domain.Orders;
 using Nop.Plugin.Misc.CheckoutScenarioTester.Models;
 using Nop.Services.Catalog;
@@ -29,9 +30,12 @@ public class CheckoutScenarioTesterController : BasePluginController
     #region Fields
 
     protected readonly IAclService _aclService;
+    protected readonly CurrencySettings _currencySettings;
     protected readonly ICountryService _countryService;
+    protected readonly ICurrencyService _currencyService;
     protected readonly ILocalizationService _localizationService;
     protected readonly IProductService _productService;
+    protected readonly IShippingMethodsService _shippingMethodsService;
     protected readonly IShippingPluginManager _shippingPluginManager;
     protected readonly IShippingService _shippingService;
     protected readonly IStateProvinceService _stateProvinceService;
@@ -43,10 +47,13 @@ public class CheckoutScenarioTesterController : BasePluginController
 
     #region Ctor
 
-    public CheckoutScenarioTesterController(IAclService aclService,
+    public CheckoutScenarioTesterController(CurrencySettings currencySettings,
+        IAclService aclService,
         ICountryService countryService,
+        ICurrencyService currencyService,
         ILocalizationService localizationService,
         IProductService productService,
+        IShippingMethodsService shippingMethodsService,
         IShippingPluginManager shippingPluginManager,
         IShippingService shippingService,
         IStateProvinceService stateProvinceService,
@@ -54,10 +61,13 @@ public class CheckoutScenarioTesterController : BasePluginController
         IStoreMappingService storeMappingService,
         IWorkContext workContext)
     {
+        _currencySettings = currencySettings;
         _aclService = aclService;
         _countryService = countryService;
+        _currencyService = currencyService;
         _localizationService = localizationService;
         _productService = productService;
+        _shippingMethodsService = shippingMethodsService;
         _shippingPluginManager = shippingPluginManager;
         _shippingService = shippingService;
         _stateProvinceService = stateProvinceService;
@@ -96,6 +106,19 @@ public class CheckoutScenarioTesterController : BasePluginController
         }
 
         model.States.Insert(0, new SelectListItem(await _localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.Select"), string.Empty));
+
+        //show all configured methods so an expectation can fail for a restricted destination
+        model.ShippingMethods.Add(new SelectListItem(
+            await _localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.Select"), string.Empty));
+        foreach (var method in await _shippingMethodsService.GetAllShippingMethodsAsync())
+        {
+            var name = await _localizationService.GetLocalizedAsync(method, x => x.Name);
+            model.ShippingMethods.Add(new SelectListItem(name, method.Id.ToString()));
+        }
+
+        //the provider returns a raw quote in the primary store currency
+        var currency = await _currencyService.GetCurrencyByIdAsync(_currencySettings.PrimaryStoreCurrencyId);
+        model.CurrencyCode = currency?.CurrencyCode;
 
         return View("~/Plugins/Misc.CheckoutScenarioTester/Views/Configure.cshtml", model);
     }
@@ -187,8 +210,8 @@ public class CheckoutScenarioTesterController : BasePluginController
     public async Task<IActionResult> Configure(ScenarioModel model)
     {
         //validate rate expectations before querying the provider
-        if ((model.MinimumRate.HasValue || model.MaximumRate.HasValue) && string.IsNullOrWhiteSpace(model.ExpectedMethod))
-            ModelState.AddModelError(nameof(model.ExpectedMethod), await _localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.RequiredForRateBounds"));
+        if ((model.MinimumRate.HasValue || model.MaximumRate.HasValue) && !model.ExpectedShippingMethodId.HasValue)
+            ModelState.AddModelError(nameof(model.ExpectedShippingMethodId), await _localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.RequiredForRateBounds"));
 
         if (model.MinimumRate > model.MaximumRate)
             ModelState.AddModelError(nameof(model.MaximumRate), await _localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.MaximumRate.BelowMinimum"));
@@ -220,6 +243,21 @@ public class CheckoutScenarioTesterController : BasePluginController
         if (!ModelState.IsValid)
             return await RenderAsync(model);
 
+        string expectedMethod = null;
+        if (model.ExpectedShippingMethodId is int shippingMethodId)
+        {
+            var method = await _shippingMethodsService.GetShippingMethodByIdAsync(shippingMethodId);
+            if (method == null)
+            {
+                ModelState.AddModelError(nameof(model.ExpectedShippingMethodId),
+                    await _localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Fields.ExpectedMethod.Invalid"));
+                return await RenderAsync(model);
+            }
+
+            //the Manual provider returns the localized method name on its quote
+            expectedMethod = await _localizationService.GetLocalizedAsync(method, x => x.Name);
+        }
+
         if (!(await _shippingPluginManager.LoadActivePluginsAsync(customer, store.Id, CheckoutScenarioTesterDefaults.ShippingProviderSystemName)).Any())
         {
             ModelState.AddModelError(string.Empty, await _localizationService.GetResourceAsync("Plugins.Misc.CheckoutScenarioTester.Configuration.Errors.ProviderUnavailable"));
@@ -245,7 +283,6 @@ public class CheckoutScenarioTesterController : BasePluginController
         var response = await _shippingService.GetShippingOptionsAsync([item], address, customer, CheckoutScenarioTesterDefaults.ShippingProviderSystemName, store.Id);
         var quotes = response.ShippingOptions.Select(option => new ScenarioQuote(option.Name, option.Rate)).ToArray();
         //provider errors leave the expectation unevaluated
-        var expectedMethod = model.ExpectedMethod?.Trim();
         bool? expectationMet = response.Errors.Count > 0 || string.IsNullOrEmpty(expectedMethod)
             ? null
             : quotes.Any(quote => string.Equals(quote.Name, expectedMethod, StringComparison.OrdinalIgnoreCase) &&
