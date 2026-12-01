@@ -1,0 +1,119 @@
+@model Nop.Plugin.Misc.CheckoutScenarioTester.Models.ScenarioModel
+@{
+    Layout = "_ConfigurePlugin";
+}
+<form asp-controller="CheckoutScenarioTester" asp-action="Configure" asp-area="Admin" method="post">
+    <div class="card card-default">
+        <div class="card-header">@T("Plugins.Misc.CheckoutScenarioTester.Configuration.Title")</div>
+        <div class="card-body">
+            <p>@T("Plugins.Misc.CheckoutScenarioTester.Configuration.Store") <strong>@Model.StoreName</strong></p>
+            <p>@T("Plugins.Misc.CheckoutScenarioTester.Configuration.Instructions")</p>
+            <div asp-validation-summary="All" class="text-danger"></div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="ProductId" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="ProductId" class="form-control" min="1" />
+                    <span asp-validation-for="ProductId"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="Quantity" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="Quantity" class="form-control" min="1" max="10000" />
+                    <span asp-validation-for="Quantity"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="CountryId" />
+                </div>
+                <div class="col-md-9">
+                    <nop-select asp-for="CountryId" asp-items="Model.Countries" />
+                    <span asp-validation-for="CountryId"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="StateProvinceId" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="StateProvinceId" class="form-control" min="1" />
+                    <span asp-validation-for="StateProvinceId"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="PostalCode" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="PostalCode" class="form-control" />
+                    <span asp-validation-for="PostalCode"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="ExpectedMethod" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="ExpectedMethod" class="form-control" />
+                    <span asp-validation-for="ExpectedMethod"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="MinimumRate" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="MinimumRate" class="form-control" type="number" step="any" min="0" />
+                    <span asp-validation-for="MinimumRate"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="MaximumRate" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="MaximumRate" class="form-control" type="number" step="any" min="0" />
+                    <span asp-validation-for="MaximumRate"></span>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">@T("Plugins.Misc.CheckoutScenarioTester.Configuration.Buttons.Run")</button>
+        </div>
+    </div>
+</form>
+@if (Model.Result is { } result)
+{
+    <div class="card card-default">
+        <div class="card-header">@T("Plugins.Misc.CheckoutScenarioTester.Results.Title")</div>
+        <div class="card-body">
+            @foreach (var error in result.Errors)
+            {
+                <p class="text-danger">@error</p>
+            }
+            @if (result.ExpectationMet is bool passed)
+            {
+                <p class="@(passed ? "text-success" : "text-danger")">@T(passed ? "Plugins.Misc.CheckoutScenarioTester.Results.ExpectationPassed" : "Plugins.Misc.CheckoutScenarioTester.Results.ExpectationFailed")</p>
+            }
+            @if (result.Quotes.Count == 0 && result.Errors.Count == 0)
+            {
+                <p>@T("Plugins.Misc.CheckoutScenarioTester.Results.NoShippingOptions")</p>
+            }
+            @if (result.Quotes.Count > 0)
+            {
+                <table class="table table-striped">
+                    <thead><tr><th scope="col">@T("Plugins.Misc.CheckoutScenarioTester.Results.Columns.ShippingMethod")</th><th scope="col">@T("Plugins.Misc.CheckoutScenarioTester.Results.Columns.Rate")</th></tr></thead>
+                    <tbody>
+                    @foreach (var quote in result.Quotes)
+                    {
+                        <tr><td>@quote.Name</td><td>@quote.Rate.ToString("0.00##")</td></tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+}

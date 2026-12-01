@@ -1,0 +1,12 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Checkout Scenario Tester",
+  "SystemName": "Misc.CheckoutScenarioTester",
+  "Version": "1.01",
+  "SupportedVersions": [
+    "5.00"
+  ],
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.CheckoutScenarioTester.dll",
+  "Description": "Run manual shipping quote scenarios from the administration area."
+}
