@@ -1,0 +1,188 @@
+@using Nop.Plugin.Misc.CheckoutScenarioTester
+@inject Nop.Web.Framework.UI.INopHtmlHelper NopHtml
+@model Nop.Plugin.Misc.CheckoutScenarioTester.Models.ScenarioModel
+@{
+    Layout = "_ConfigurePlugin";
+    NopHtml.SetActiveMenuItemSystemName(CheckoutScenarioTesterDefaults.SystemName);
+}
+
+<script>
+    $(function () {
+        const productSearch = $('#@Html.IdFor(model => model.ProductId)');
+        const productId = $('#selected-product-id');
+
+        //only a selected suggestion supplies a product ID
+        productSearch.on('input', function () {
+            productId.val('');
+        }).autocomplete({
+            delay: 500,
+            minLength: 3,
+            source: '@Url.Action("SearchProducts", "CheckoutScenarioTester", new { area = "Admin" })',
+            select: function (event, ui) {
+                productId.val(ui.item.productid);
+                productSearch.val(ui.item.label);
+                return false;
+            }
+        });
+
+        const country = $('#@Html.IdFor(model => model.CountryId)');
+        const states = $('#@Html.IdFor(model => model.StateProvinceId)');
+        const statesError = $('#scenario-states-error');
+        const selectStateOption = states.find('option[value=""]').clone();
+        let stateRequest;
+
+        country.on('change', function () {
+            //discard stale results when the country changes again
+            if (stateRequest)
+                stateRequest.abort();
+
+            states.empty().append(selectStateOption.clone()).prop('disabled', true);
+            statesError.prop('hidden', true);
+            const countryId = country.val();
+            if (!countryId) {
+                states.prop('disabled', false);
+                return;
+            }
+
+            stateRequest = $.ajax({
+                cache: false,
+                type: 'GET',
+                url: '@Url.Action("GetStatesByCountryId", "CheckoutScenarioTester", new { area = "Admin" })',
+                data: { countryId: countryId },
+                success: function (data) {
+                    $.each(data, function (_, state) {
+                        states.append($('<option>').val(state.id).text(state.name));
+                    });
+                },
+                error: function (_, status) {
+                    if (status !== 'abort')
+                        statesError.prop('hidden', false);
+                },
+                complete: function () {
+                    states.prop('disabled', false);
+                    stateRequest = null;
+                }
+            });
+        });
+    });
+</script>
+
+<form asp-controller="CheckoutScenarioTester" asp-action="Configure" asp-area="Admin" method="post">
+    <div class="card card-default">
+        <div class="card-header">@T("Plugins.Misc.CheckoutScenarioTester.Configuration.Title")</div>
+        <div class="card-body">
+            <p>@T("Plugins.Misc.CheckoutScenarioTester.Configuration.Store") <strong>@Model.StoreName</strong></p>
+            <p>@T("Plugins.Misc.CheckoutScenarioTester.Configuration.Instructions")</p>
+            <div asp-validation-summary="All" class="text-danger"></div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="ProductId" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="ProductId" type="hidden" id="selected-product-id" />
+                    <input id="@Html.IdFor(model => model.ProductId)" type="text" value="@Model.ProductDisplayName"
+                           class="form-control" autocomplete="off" maxlength="100"
+                           placeholder="@T("Plugins.Misc.CheckoutScenarioTester.Fields.ProductId.Search")" />
+                    <span asp-validation-for="ProductId"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="Quantity" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="Quantity" class="form-control" min="1" max="10000" />
+                    <span asp-validation-for="Quantity"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="CountryId" />
+                </div>
+                <div class="col-md-9">
+                    <nop-select asp-for="CountryId" asp-items="Model.Countries" />
+                    <span asp-validation-for="CountryId"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="StateProvinceId" />
+                </div>
+                <div class="col-md-9">
+                    <nop-select asp-for="StateProvinceId" asp-items="Model.States" />
+                    <span id="scenario-states-error" class="text-danger" role="alert" hidden>@T("Plugins.Misc.CheckoutScenarioTester.Fields.StateProvinceId.LoadError")</span>
+                    <span asp-validation-for="StateProvinceId"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="PostalCode" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="PostalCode" class="form-control" />
+                    <span asp-validation-for="PostalCode"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="ExpectedShippingMethodId" />
+                </div>
+                <div class="col-md-9">
+                    <nop-select asp-for="ExpectedShippingMethodId" asp-items="Model.ShippingMethods" />
+                    <span asp-validation-for="ExpectedShippingMethodId"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="MinimumRate" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="MinimumRate" class="form-control" type="number" step="any" min="0" />
+                    <span asp-validation-for="MinimumRate"></span>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-3">
+                    <nop-label asp-for="MaximumRate" />
+                </div>
+                <div class="col-md-9">
+                    <input asp-for="MaximumRate" class="form-control" type="number" step="any" min="0" />
+                    <span asp-validation-for="MaximumRate"></span>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">@T("Plugins.Misc.CheckoutScenarioTester.Configuration.Buttons.Run")</button>
+        </div>
+    </div>
+</form>
+@if (Model.Result is { } result)
+{
+    <div class="card card-default">
+        <div class="card-header">@T("Plugins.Misc.CheckoutScenarioTester.Results.Title")</div>
+        <div class="card-body">
+            @foreach (var error in result.Errors)
+            {
+                <p class="text-danger">@error</p>
+            }
+            @if (result.ExpectationMet is bool passed)
+            {
+                <p class="@(passed ? "text-success" : "text-danger")">@T(passed ? "Plugins.Misc.CheckoutScenarioTester.Results.ExpectationPassed" : "Plugins.Misc.CheckoutScenarioTester.Results.ExpectationFailed")</p>
+            }
+            @if (result.Quotes.Count == 0 && result.Errors.Count == 0)
+            {
+                <p>@T("Plugins.Misc.CheckoutScenarioTester.Results.NoShippingOptions")</p>
+            }
+            @if (result.Quotes.Count > 0)
+            {
+                <table class="table table-striped">
+                    <thead><tr><th scope="col">@T("Plugins.Misc.CheckoutScenarioTester.Results.Columns.ShippingMethod")</th><th scope="col">@T("Plugins.Misc.CheckoutScenarioTester.Results.Columns.Rate")</th></tr></thead>
+                    <tbody>
+                    @foreach (var quote in result.Quotes)
+                    {
+                        <tr><td>@quote.Name</td><td>@quote.Rate.ToString("0.00##") @Model.CurrencyCode</td></tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+}
