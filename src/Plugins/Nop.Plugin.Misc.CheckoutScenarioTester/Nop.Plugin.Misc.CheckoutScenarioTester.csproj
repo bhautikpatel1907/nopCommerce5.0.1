@@ -1,16 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <OutputPath>../../Presentation/Nop.Web/Plugins/Misc.CheckoutScenarioTester</OutputPath>
+    <Copyright>Copyright © Bhautik Patel</Copyright>
+    <Authors>Bhautik Patel</Authors>
+    <OutputPath>$(SolutionDir)\Presentation\Nop.Web\Plugins\Misc.CheckoutScenarioTester</OutputPath>
     <OutDir>$(OutputPath)</OutDir>
+    <!--Set this parameter to true to get the dlls copied from the NuGet cache to the output of your project.
+    You need to set this parameter to true if your plugin has a nuget package 
+    to ensure that the dlls copied from the NuGet cache to the output of your project-->
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  
   <ItemGroup>
     <Content Include="plugin.json;logo.png;Views/**/*.cshtml" CopyToOutputDirectory="PreserveNewest" />
-    <ProjectReference Include="../../Presentation/Nop.Web/Nop.Web.csproj" />
+    <ProjectReference Include="$(SolutionDir)\Presentation\Nop.Web\Nop.Web.csproj" />
+    <ClearPluginAssemblies Include="$(SolutionDir)\Build\ClearPluginAssemblies.proj" />
   </ItemGroup>
+
+  <!-- This target execute after "Build" target -->
   <Target Name="NopTarget" AfterTargets="Build">
-    <MSBuild Projects="../../Build/ClearPluginAssemblies.proj" Properties="PluginPath=$(OutDir)" Targets="NopClear" />
+    <!-- Delete unnecessary libraries from plugins path -->
+    <MSBuild Projects="@(ClearPluginAssemblies)" Properties="PluginPath=$(OutDir)" Targets="NopClear" />
   </Target>
+  
 </Project>
