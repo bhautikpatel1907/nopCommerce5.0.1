@@ -1,0 +1,92 @@
+@model Nop.Plugin.Misc.PriceListImportPreview.Models.PreviewModel
+@inject Nop.Web.Framework.UI.INopHtmlHelper NopHtml
+@{
+    Layout = "_ConfigurePlugin";
+    NopHtml.SetActiveMenuItemSystemName("Misc.PriceListImportPreview");
+}
+<div class="card card-default">
+    <div class="card-body">
+        <p>@T("Plugins.Misc.PriceListImportPreview.Instructions")</p>
+        <form asp-area="Admin" asp-controller="PriceListImportPreview" asp-action="Configure" method="post" enctype="multipart/form-data">
+            <div asp-validation-summary="All" class="text-danger"></div>
+            <div class="form-group">
+                <label for="workbook">@T("Plugins.Misc.PriceListImportPreview.Fields.Workbook")</label>
+                <input id="workbook" name="workbook" type="file" accept=".xlsx" required class="form-control" aria-describedby="workbook-hint" />
+                <small id="workbook-hint" class="form-text text-muted">@T("Plugins.Misc.PriceListImportPreview.Fields.Workbook.Hint")</small>
+            </div>
+            <button class="btn btn-primary" type="submit">@T("Plugins.Misc.PriceListImportPreview.Buttons.Preview")</button>
+        </form>
+    </div>
+</div>
+@if (Model.Findings is not null)
+{
+    <div class="card card-default">
+        <div class="card-header">@Model.ListName</div>
+        <div class="card-body">
+            @if (Model.HasSettingsChanges)
+            {
+                <p class="alert alert-warning">@T("Plugins.Misc.PriceListImportPreview.Results.SettingsChanged")</p>
+            }
+            @if (Model.Findings.Count == 0)
+            {
+                <p>@T("Plugins.Misc.PriceListImportPreview.Results.Empty")</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var group in Model.Findings.GroupBy(item => item.Status))
+                    {
+                        <li>@T("Plugins.Misc.PriceListImportPreview.Results." + group.Key) (@group.Count())</li>
+                    }
+                    <li>@T("Plugins.Misc.PriceListImportPreview.Results.ExplicitZero") (@Model.Findings.Count(item => item.ExplicitZero))</li>
+                </ul>
+                <label for="finding-filter">@T("Plugins.Misc.PriceListImportPreview.Results.Filter")</label>
+                <select id="finding-filter" class="form-control mb-3">
+                    <option value="">@T("Plugins.Misc.PriceListImportPreview.Results.All")</option>
+                    @foreach (var status in Model.Findings.Select(item => item.Status).Distinct())
+                    {
+                        <option value="@status">@T("Plugins.Misc.PriceListImportPreview.Results." + status)</option>
+                    }
+                </select>
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead><tr>
+                            <th scope="col">@T("Plugins.Misc.PriceListImportPreview.Columns.Row")</th>
+                            <th scope="col">@T("Plugins.Misc.PriceListImportPreview.Columns.Sku")</th>
+                            <th scope="col">@T("Plugins.Misc.PriceListImportPreview.Columns.Current")</th>
+                            <th scope="col">@T("Plugins.Misc.PriceListImportPreview.Columns.Proposed")</th>
+                            <th scope="col">@T("Plugins.Misc.PriceListImportPreview.Columns.Difference")</th>
+                            <th scope="col">@T("Plugins.Misc.PriceListImportPreview.Columns.Finding")</th>
+                        </tr></thead>
+                        <tbody id="price-list-findings">
+                            @foreach (var item in Model.Findings)
+                            {
+                                <tr data-status="@item.Status">
+                                    <td>@item.Row</td>
+                                    <td>@item.Sku</td>
+                                    <td>@(item.CurrentPrice?.ToString("0.00##") ?? T("Plugins.Misc.PriceListImportPreview.Results.Blank").Text)</td>
+                                    <td>@(item.ProposedPrice?.ToString("0.00##") ?? T("Plugins.Misc.PriceListImportPreview.Results.Blank").Text)</td>
+                                    <td>@((item.ProposedPrice - item.CurrentPrice)?.ToString("0.00##"))</td>
+                                    <td>
+                                        @T("Plugins.Misc.PriceListImportPreview.Results." + item.Status)
+                                        @if (item.ExplicitZero)
+                                        {
+                                            <span class="text-warning">(@T("Plugins.Misc.PriceListImportPreview.Results.ExplicitZero"))</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <script>
+                    document.getElementById('finding-filter').addEventListener('change', function () {
+                        document.querySelectorAll('#price-list-findings tr').forEach(row => {
+                            row.hidden = this.value !== '' && row.dataset.status !== this.value;
+                        });
+                    });
+                </script>
+            }
+        </div>
+    </div>
+}
