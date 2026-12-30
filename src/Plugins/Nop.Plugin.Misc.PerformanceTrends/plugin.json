@@ -1,0 +1,13 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Performance Trends",
+  "SystemName": "Misc.PerformanceTrends",
+  "Version": "1.0.0",
+  "SupportedVersions": [
+    "5.00"
+  ],
+  "Author": "Bhautik Patel",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.PerformanceTrends.dll",
+  "Description": "Monitor storefront, admin, and scheduled-task performance trends."
+}

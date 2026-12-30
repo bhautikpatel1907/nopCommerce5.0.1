@@ -1,0 +1,100 @@
+@using Nop.Plugin.Misc.PerformanceTrends
+@using Nop.Plugin.Misc.PerformanceTrends.Models
+@using Nop.Plugin.Misc.PerformanceTrends.Services
+@inject Nop.Web.Framework.UI.INopHtmlHelper NopHtml
+@model PerformanceTrendsModel
+@{
+    Layout = "_ConfigurePlugin";
+    NopHtml.SetActiveMenuItemSystemName(PerformanceTrendsDefaults.SystemName);
+}
+
+<div class="card card-default">
+    <div class="card-header">
+        @T("Plugins.Misc.PerformanceTrends.Configuration.Title")
+    </div>
+    <div class="card-body">
+        <p>@T("Plugins.Misc.PerformanceTrends.Configuration.Description")</p>
+        <p class="text-muted">@T("Plugins.Misc.PerformanceTrends.Configuration.CorrelationNote")</p>
+
+        <div class="form-group row">
+            <div class="col-md-3">
+                <nop-label asp-for="WindowHours" />
+            </div>
+            <div class="col-md-9">
+                <select id="window-hours" class="form-control" onchange="window.location='?windowHours=' + this.value">
+                    <option value="1" selected="@(Model.WindowHours == 1)">@T("Plugins.Misc.PerformanceTrends.Configuration.Window.1Hour")</option>
+                    <option value="24" selected="@(Model.WindowHours == 24)">@T("Plugins.Misc.PerformanceTrends.Configuration.Window.24Hours")</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="connection-status" class="alert alert-secondary" role="status"></div>
+        <div id="performance-empty" class="alert alert-info" hidden>
+            @T("Plugins.Misc.PerformanceTrends.Configuration.Empty")
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover" id="performance-metrics">
+                <thead>
+                    <tr>
+                        <th>@T("Plugins.Misc.PerformanceTrends.Results.Category")</th>
+                        <th>@T("Plugins.Misc.PerformanceTrends.Results.Name")</th>
+                        <th>@T("Plugins.Misc.PerformanceTrends.Results.Count")</th>
+                        <th>@T("Plugins.Misc.PerformanceTrends.Results.Errors")</th>
+                        <th>@T("Plugins.Misc.PerformanceTrends.Results.Average")</th>
+                        <th>@T("Plugins.Misc.PerformanceTrends.Results.Median")</th>
+                        <th>@T("Plugins.Misc.PerformanceTrends.Results.P95")</th>
+                        <th>@T("Plugins.Misc.PerformanceTrends.Results.Maximum")</th>
+                        <th>@T("Plugins.Misc.PerformanceTrends.Results.LastObserved")</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const body = document.querySelector('#performance-metrics tbody');
+        const empty = document.getElementById('performance-empty');
+        const status = document.getElementById('connection-status');
+        const liveUrl = '@Url.Action("Live", "PerformanceTrends", new { area = "Admin", windowHours = Model.WindowHours })';
+        const connectedText = '@T("Plugins.Misc.PerformanceTrends.Configuration.LiveStatus.Connected")';
+        const disconnectedText = '@T("Plugins.Misc.PerformanceTrends.Configuration.LiveStatus.Disconnected")';
+        const categoryNames = {
+            1: '@T("Plugins.Misc.PerformanceTrends.Results.Category.Storefront")',
+            2: '@T("Plugins.Misc.PerformanceTrends.Results.Category.Admin")',
+            3: '@T("Plugins.Misc.PerformanceTrends.Results.Category.ScheduledTask")'
+        };
+
+        function render(snapshot) {
+            body.replaceChildren();
+            const metrics = snapshot.metrics || [];
+            empty.hidden = metrics.length > 0;
+
+            metrics.forEach(function (metric) {
+                const row = document.createElement('tr');
+                [categoryNames[metric.category], metric.name, metric.count, metric.errorCount,
+                    metric.averageMilliseconds.toFixed(1), metric.medianMilliseconds.toFixed(1),
+                    metric.p95Milliseconds.toFixed(1), metric.maximumMilliseconds,
+                    new Date(metric.lastObservedOnUtc).toLocaleString()]
+                    .forEach(function (value) {
+                        const cell = document.createElement('td');
+                        cell.textContent = value;
+                        row.appendChild(cell);
+                    });
+                body.appendChild(row);
+            });
+        }
+
+        render(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Snapshot,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))));
+        const events = new EventSource(liveUrl, { withCredentials: true });
+        events.onopen = function () { status.textContent = connectedText; };
+        events.onmessage = function (event) {
+            render(JSON.parse(event.data));
+        };
+        events.onerror = function () { status.textContent = disconnectedText; };
+    })();
+</script>
