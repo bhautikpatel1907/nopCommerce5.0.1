@@ -2,7 +2,7 @@
   "Group": "Misc",
   "FriendlyName": "Performance Trends",
   "SystemName": "Misc.PerformanceTrends",
-  "Version": "1.0.1",
+  "Version": "1.0.2",
   "SupportedVersions": [
     "5.00"
   ],

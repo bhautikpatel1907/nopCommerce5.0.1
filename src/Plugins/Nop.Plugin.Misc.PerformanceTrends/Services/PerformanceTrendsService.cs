@@ -11,7 +11,8 @@ public class PerformanceTrendsService : IPerformanceTrendsService
 {
     #region Fields
 
-    private static readonly long[] HistogramUpperBounds = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
+    private const int LegacyHistogramLength = 13;
+    private static readonly long[] HistogramUpperBounds = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 15000, 30000, 60000, 120000];
 
     protected readonly IRepository<PerformanceMetricBucket> _metricBucketRepository;
     protected readonly PerformanceMetricsBuffer _metricsBuffer;
@@ -134,7 +135,7 @@ public class PerformanceTrendsService : IPerformanceTrendsService
         return HistogramUpperBounds.Length;
     }
 
-    private static double GetPercentile(IReadOnlyList<int> histogram, int count, double percentile)
+    private static double GetPercentile(IReadOnlyList<int> histogram, int count, double percentile, long maximumDurationMilliseconds)
     {
         if (count <= 0)
             return 0;
@@ -145,7 +146,8 @@ public class PerformanceTrendsService : IPerformanceTrendsService
         {
             seen += histogram[index];
             if (seen >= target)
-                return index < HistogramUpperBounds.Length ? HistogramUpperBounds[index] : 15000;
+                // Use the interval ceiling instead of a fixed overflow value so large measurements remain distinguishable.
+                return index < HistogramUpperBounds.Length ? HistogramUpperBounds[index] : maximumDurationMilliseconds;
         }
 
         return 0;
@@ -174,6 +176,18 @@ public class PerformanceTrendsService : IPerformanceTrendsService
             LastObservedOnUtc = LastObservedOnUtc > bucket.ObservedOnUtc ? LastObservedOnUtc : bucket.ObservedOnUtc;
 
             var histogram = JsonSerializer.Deserialize<int[]>(bucket.DurationHistogram) ?? [];
+
+            // Earlier versions stored every duration above 10 seconds in one overflow bucket.
+            // Preserve it as the new overflow bucket instead of presenting the old fixed 15-second estimate.
+            if (histogram.Length == LegacyHistogramLength)
+            {
+                for (var index = 0; index < histogram.Length - 1; index++)
+                    _histogram[index] += histogram[index];
+
+                _histogram[^1] += histogram[^1];
+                return;
+            }
+
             for (var index = 0; index < Math.Min(histogram.Length, _histogram.Length); index++)
                 _histogram[index] += histogram[index];
         }
@@ -199,8 +213,8 @@ public class PerformanceTrendsService : IPerformanceTrendsService
                 Count = Count,
                 ErrorCount = ErrorCount,
                 AverageMilliseconds = Count == 0 ? 0 : (double)TotalDurationMilliseconds / Count,
-                MedianMilliseconds = GetPercentile(_histogram, Count, 0.50),
-                P95Milliseconds = GetPercentile(_histogram, Count, 0.95),
+                MedianMilliseconds = GetPercentile(_histogram, Count, 0.50, MaximumDurationMilliseconds),
+                P95Milliseconds = GetPercentile(_histogram, Count, 0.95, MaximumDurationMilliseconds),
                 MaximumMilliseconds = MaximumDurationMilliseconds,
                 LastObservedOnUtc = LastObservedOnUtc
             };

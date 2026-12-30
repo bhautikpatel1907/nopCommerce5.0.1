@@ -149,6 +149,40 @@
         text-align: right;
     }
 
+    .performance-monitor__series-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .4rem .8rem;
+        margin-top: .45rem;
+    }
+
+    .performance-monitor__series-item {
+        align-items: center;
+        background: rgba(255, 255, 255, .04);
+        border: 1px solid var(--monitor-border);
+        border-radius: 4px;
+        color: var(--monitor-text);
+        display: inline-flex;
+        font-size: .74rem;
+        gap: .4rem;
+        max-width: 100%;
+        padding: .3rem .5rem;
+    }
+
+    .performance-monitor__series-name { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .performance-monitor__series-value { color: var(--monitor-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    .performance-activity-toolbar {
+        align-items: center;
+        display: flex;
+        gap: .75rem;
+        justify-content: space-between;
+        margin: 1rem 0 .5rem;
+    }
+
+    .performance-activity-toolbar h3 { font-size: 1.1rem; margin: 0; }
+    .performance-activity-count { color: #687b8c; font-size: .85rem; }
+
     .performance-monitor__table .table { color: #dce8f2; margin-bottom: 0; }
     .performance-monitor__table .table thead th { background: #1c2a37; border-color: #344654; color: #a9bfd0; }
     .performance-monitor__table .table td { border-color: #2d4050; }
@@ -229,6 +263,7 @@
                         <span class="performance-monitor__legend-item"><span class="performance-monitor__legend-dot performance-monitor__legend-dot--elevated"></span>@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.Elevated")</span>
                         <span class="performance-monitor__legend-item"><span class="performance-monitor__legend-dot performance-monitor__legend-dot--critical"></span>@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.Critical")</span>
                     </div>
+                    <div id="chart-series-legend" class="performance-monitor__series-legend"></div>
                 </div>
                 <div id="connection-status" class="performance-monitor__connection" role="status"></div>
             </div>
@@ -238,7 +273,23 @@
             @T("Plugins.Misc.PerformanceTrends.Configuration.Empty")
         </div>
 
-        <div class="table-responsive performance-monitor__table">
+        <div class="performance-activity-toolbar">
+            <div>
+                <h3>@T("Plugins.Misc.PerformanceTrends.Configuration.Methods.Title")</h3>
+                <div class="performance-activity-count">@T("Plugins.Misc.PerformanceTrends.Configuration.Methods.Hint")</div>
+            </div>
+            <div>
+                <span id="performance-activity-count" class="performance-activity-count"></span>
+                <button id="toggle-all-activity" type="button" class="btn btn-default ml-2">
+                    @T("Plugins.Misc.PerformanceTrends.Configuration.Methods.ShowAll")
+                </button>
+            </div>
+        </div>
+        <div id="performance-filter-empty" class="alert alert-success" hidden>
+            @T("Plugins.Misc.PerformanceTrends.Configuration.Methods.NoSlow")
+        </div>
+
+        <div id="performance-activity-table" class="table-responsive performance-monitor__table">
             <table class="table table-bordered table-hover" id="performance-metrics">
                 <thead>
                     <tr>
@@ -263,6 +314,10 @@
     (function () {
         const body = document.querySelector('#performance-metrics tbody');
         const empty = document.getElementById('performance-empty');
+        const filteredEmpty = document.getElementById('performance-filter-empty');
+        const activityTable = document.getElementById('performance-activity-table');
+        const activityCount = document.getElementById('performance-activity-count');
+        const showAllButton = document.getElementById('toggle-all-activity');
         const status = document.getElementById('connection-status');
         const state = document.getElementById('performance-state');
         const operations = document.getElementById('metric-operations');
@@ -270,19 +325,28 @@
         const p95Value = document.getElementById('metric-p95');
         const canvas = document.getElementById('latency-chart');
         const noData = document.getElementById('chart-no-data');
+        const seriesLegend = document.getElementById('chart-series-legend');
         const context = canvas.getContext('2d');
         const liveUrl = '@Url.Action("Live", "PerformanceTrends", new { area = "Admin", windowHours = Model.WindowHours })';
         const connectedText = '@T("Plugins.Misc.PerformanceTrends.Configuration.LiveStatus.Connected")';
         const disconnectedText = '@T("Plugins.Misc.PerformanceTrends.Configuration.LiveStatus.Disconnected")';
         const chartStartText = '@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.Start")';
         const chartEndText = '@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.End")';
+        const showAllText = '@T("Plugins.Misc.PerformanceTrends.Configuration.Methods.ShowAll")';
+        const showSlowText = '@T("Plugins.Misc.PerformanceTrends.Configuration.Methods.ShowSlow")';
+        const showingText = '@T("Plugins.Misc.PerformanceTrends.Configuration.Methods.Showing")';
+        const ofText = '@T("Plugins.Misc.PerformanceTrends.Configuration.Methods.Of")';
+        const activitiesText = '@T("Plugins.Misc.PerformanceTrends.Configuration.Methods.Activities")';
         const categoryNames = {
             1: '@T("Plugins.Misc.PerformanceTrends.Results.Category.Storefront")',
             2: '@T("Plugins.Misc.PerformanceTrends.Results.Category.Admin")',
             3: '@T("Plugins.Misc.PerformanceTrends.Results.Category.ScheduledTask")'
         };
+        const seriesColors = ['#48d7a5', '#54b6ff', '#ffc857', '#c29cff', '#ff7888'];
         const samples = [];
         const sampleLimit = 60;
+        let showAllActivity = false;
+        let currentSnapshot;
 
         function getHealthClass(milliseconds, hasErrors) {
             if (hasErrors || milliseconds >= 3000)
@@ -304,6 +368,50 @@
                     healthClass === 'elevated' ? ' performance-monitor__card-value--warning' : '');
         }
 
+        function recordSample(requestMetrics) {
+            const slowestMetrics = requestMetrics.slice()
+                .sort((first, second) => second.p95Milliseconds - first.p95Milliseconds)
+                .slice(0, 5);
+            if (slowestMetrics.length === 0)
+                return;
+
+            const values = {};
+            slowestMetrics.forEach(function (metric) {
+                values[metric.name] = metric.p95Milliseconds;
+            });
+
+            samples.push({ values: values });
+            if (samples.length > sampleLimit)
+                samples.shift();
+        }
+
+        function drawSeriesLegend() {
+            seriesLegend.replaceChildren();
+            if (samples.length === 0)
+                return;
+
+            const latestValues = samples[samples.length - 1].values;
+            Object.keys(latestValues).forEach(function (name, seriesIndex) {
+                const item = document.createElement('span');
+                item.className = 'performance-monitor__series-item';
+
+                const dot = document.createElement('span');
+                dot.className = 'performance-monitor__legend-dot';
+                dot.style.backgroundColor = seriesColors[seriesIndex % seriesColors.length];
+
+                const label = document.createElement('span');
+                label.className = 'performance-monitor__series-name';
+                label.textContent = name;
+
+                const value = document.createElement('span');
+                value.className = 'performance-monitor__series-value';
+                value.textContent = Math.round(latestValues[name]).toLocaleString() + ' ms';
+
+                item.append(dot, label, value);
+                seriesLegend.appendChild(item);
+            });
+        }
+
         function drawChart() {
             const bounds = canvas.getBoundingClientRect();
             if (!bounds.width || !bounds.height)
@@ -319,7 +427,8 @@
             const padding = { top: 12, right: 14, bottom: 25, left: 52 };
             const plotWidth = width - padding.left - padding.right;
             const plotHeight = height - padding.top - padding.bottom;
-            const maximum = Math.max(3000, ...samples.map(sample => sample.value));
+            const values = samples.flatMap(sample => Object.values(sample.values));
+            const maximum = Math.max(3000, ...values);
 
             context.clearRect(0, 0, width, height);
             context.font = '11px Arial, sans-serif';
@@ -336,57 +445,66 @@
                 context.stroke();
                 context.setLineDash([]);
                 context.fillStyle = '#8fa5b7';
-                context.fillText(threshold === 0 ? '0' : threshold >= 1000 ? (threshold / 1000) + 's' : threshold + 'ms', 4, y);
+                context.fillText(threshold === 0 ? '0' : (threshold / 1000) + 's', 4, y);
             });
+
+            if (maximum > 3000) {
+                context.fillStyle = '#8fa5b7';
+                context.fillText(Math.round(maximum / 1000) + 's', 4, padding.top);
+            }
 
             if (samples.length === 0) {
                 noData.hidden = false;
+                drawSeriesLegend();
                 return;
             }
 
             noData.hidden = true;
+            const chartSeriesNames = Object.keys(samples[samples.length - 1].values);
             const pointX = function (index) {
-                return samples.length === 1
-                    ? padding.left + plotWidth
-                    : padding.left + (index / (sampleLimit - 1)) * plotWidth;
+                const historyOffset = sampleLimit - samples.length;
+                return padding.left + ((index + historyOffset) / (sampleLimit - 1)) * plotWidth;
             };
             const pointY = function (value) {
                 return padding.top + plotHeight - Math.min(value / maximum, 1) * plotHeight;
             };
 
-            context.beginPath();
-            samples.forEach(function (sample, index) {
-                const x = pointX(index + sampleLimit - samples.length);
-                const y = pointY(sample.value);
-                if (index === 0)
-                    context.moveTo(x, y);
-                else
-                    context.lineTo(x, y);
-            });
-            const lastX = pointX(sampleLimit - 1);
-            context.lineTo(lastX, padding.top + plotHeight);
-            context.lineTo(pointX(sampleLimit - samples.length), padding.top + plotHeight);
-            context.closePath();
-            const gradient = context.createLinearGradient(0, padding.top, 0, padding.top + plotHeight);
-            gradient.addColorStop(0, 'rgba(47, 181, 255, .32)');
-            gradient.addColorStop(1, 'rgba(47, 181, 255, .015)');
-            context.fillStyle = gradient;
-            context.fill();
+            chartSeriesNames.forEach(function (name, seriesIndex) {
+                context.beginPath();
+                let previousPointExists = false;
 
-            context.beginPath();
-            samples.forEach(function (sample, index) {
-                const x = pointX(index + sampleLimit - samples.length);
-                const y = pointY(sample.value);
-                if (index === 0)
-                    context.moveTo(x, y);
-                else
-                    context.lineTo(x, y);
+                samples.forEach(function (sample, sampleIndex) {
+                    const value = sample.values[name];
+                    if (value === undefined) {
+                        previousPointExists = false;
+                        return;
+                    }
+
+                    const x = pointX(sampleIndex);
+                    const y = pointY(value);
+                    if (previousPointExists)
+                        context.lineTo(x, y);
+                    else
+                        context.moveTo(x, y);
+                    previousPointExists = true;
+                });
+
+                context.strokeStyle = seriesColors[seriesIndex % seriesColors.length];
+                context.lineWidth = 2.5;
+                context.lineJoin = 'round';
+                context.stroke();
+
+                context.fillStyle = seriesColors[seriesIndex % seriesColors.length];
+                samples.forEach(function (sample, sampleIndex) {
+                    const value = sample.values[name];
+                    if (value === undefined)
+                        return;
+
+                    context.beginPath();
+                    context.arc(pointX(sampleIndex), pointY(value), 3, 0, Math.PI * 2);
+                    context.fill();
+                });
             });
-            const latest = samples[samples.length - 1];
-            context.strokeStyle = latest.value >= 3000 ? '#f06476' : latest.value >= 1000 ? '#f1bd4b' : '#45d6a2';
-            context.lineWidth = 2.5;
-            context.lineJoin = 'round';
-            context.stroke();
 
             context.fillStyle = '#8fa5b7';
             context.textAlign = 'left';
@@ -394,38 +512,28 @@
             context.textAlign = 'right';
             context.fillText(chartEndText, width - padding.right, height - 8);
             context.textAlign = 'left';
+            drawSeriesLegend();
         }
 
-        function render(snapshot) {
-            const metrics = snapshot.metrics || [];
-            const requestMetrics = metrics.filter(metric => metric.category !== 3);
-            const totalOperations = metrics.reduce((total, metric) => total + metric.count, 0);
-            const totalErrors = metrics.reduce((total, metric) => total + metric.errorCount, 0);
-            const highestP95 = requestMetrics.reduce((highest, metric) => Math.max(highest, metric.p95Milliseconds), 0);
-
-            operations.textContent = totalOperations.toLocaleString();
-            errors.textContent = totalErrors.toLocaleString();
-            errors.className = 'performance-monitor__card-value' + (totalErrors > 0 ? ' performance-monitor__card-value--danger' : '');
-            updateHealth(highestP95, requestMetrics.length > 0, totalErrors > 0);
-
-            if (requestMetrics.length > 0) {
-                samples.push({ value: highestP95, observedOnUtc: snapshot.generatedOnUtc });
-                if (samples.length > sampleLimit)
-                    samples.shift();
-            }
-            drawChart();
+        function renderTable(metrics) {
+            const visibleMetrics = showAllActivity
+                ? metrics
+                : metrics.filter(metric => metric.p95Milliseconds >= 1000 || metric.errorCount > 0);
 
             body.replaceChildren();
-            empty.hidden = metrics.length > 0;
+            activityTable.hidden = visibleMetrics.length === 0;
+            filteredEmpty.hidden = metrics.length === 0 || visibleMetrics.length > 0;
+            activityCount.textContent = showingText + ' ' + visibleMetrics.length + ' ' + ofText + ' ' + metrics.length + ' ' + activitiesText;
+            showAllButton.textContent = showAllActivity ? showSlowText : showAllText;
 
-            metrics.forEach(function (metric) {
+            visibleMetrics.forEach(function (metric) {
                 const row = document.createElement('tr');
-                if (metric.category !== 3 && metric.p95Milliseconds >= 3000)
+                if (metric.p95Milliseconds >= 3000 || metric.errorCount > 0)
                     row.classList.add('performance-row--critical');
-                else if (metric.category !== 3 && metric.p95Milliseconds >= 1000)
+                else if (metric.p95Milliseconds >= 1000)
                     row.classList.add('performance-row--elevated');
 
-                [categoryNames[metric.category], metric.name, metric.count, metric.errorCount,
+                [categoryNames[metric.category] || '', metric.name, metric.count, metric.errorCount,
                     metric.averageMilliseconds.toFixed(1), metric.medianMilliseconds.toFixed(1),
                     metric.p95Milliseconds.toFixed(1), metric.maximumMilliseconds,
                     new Date(metric.lastObservedOnUtc).toLocaleString()]
@@ -438,12 +546,39 @@
             });
         }
 
+        function render(snapshot, addChartSample) {
+            currentSnapshot = snapshot;
+            const metrics = snapshot.metrics || [];
+            const requestMetrics = metrics.filter(metric => metric.category !== 3);
+            const totalOperations = metrics.reduce((total, metric) => total + metric.count, 0);
+            const totalErrors = metrics.reduce((total, metric) => total + metric.errorCount, 0);
+            const highestP95 = requestMetrics.reduce((highest, metric) => Math.max(highest, metric.p95Milliseconds), 0);
+
+            operations.textContent = totalOperations.toLocaleString();
+            errors.textContent = totalErrors.toLocaleString();
+            errors.className = 'performance-monitor__card-value' + (totalErrors > 0 ? ' performance-monitor__card-value--danger' : '');
+            updateHealth(highestP95, requestMetrics.length > 0, totalErrors > 0);
+
+            if (addChartSample)
+                recordSample(requestMetrics);
+            drawChart();
+
+            empty.hidden = metrics.length > 0;
+            renderTable(metrics);
+        }
+
+        showAllButton.addEventListener('click', function () {
+            showAllActivity = !showAllActivity;
+            if (currentSnapshot)
+                render(currentSnapshot, false);
+        });
+
         render(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Snapshot,
-            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))));
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))), true);
         const events = new EventSource(liveUrl, { withCredentials: true });
         events.onopen = function () { status.textContent = connectedText; };
         events.onmessage = function (event) {
-            render(JSON.parse(event.data));
+            render(JSON.parse(event.data), true);
         };
         events.onerror = function () { status.textContent = disconnectedText; };
         window.addEventListener('resize', drawChart);
