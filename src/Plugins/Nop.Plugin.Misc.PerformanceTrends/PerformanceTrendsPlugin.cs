@@ -1,4 +1,5 @@
-using Nop.Services.Common;
+﻿using Nop.Services.Common;
+using Nop.Services.Helpers;
 using Nop.Services.Localization;
 using Nop.Services.Plugins;
 
