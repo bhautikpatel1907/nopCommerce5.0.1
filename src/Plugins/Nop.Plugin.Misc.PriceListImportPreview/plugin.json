@@ -1,0 +1,13 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "Price List Import Preview",
+  "SystemName": "Misc.PriceListImportPreview",
+  "Version": "1.0.0",
+  "SupportedVersions": [
+    "5.00"
+  ],
+  "Author": "Bhautik Patel",
+  "DisplayOrder": 1,
+  "FileName": "Nop.Plugin.Misc.PriceListImportPreview.dll",
+  "Description": "Preview changes in a native price-list workbook before import."
+}
