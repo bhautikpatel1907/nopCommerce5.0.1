@@ -8,6 +8,162 @@
     NopHtml.SetActiveMenuItemSystemName(PerformanceTrendsDefaults.SystemName);
 }
 
+<style>
+    .performance-monitor {
+        --monitor-bg: #101923;
+        --monitor-panel: #172431;
+        --monitor-border: #2d4050;
+        --monitor-text: #dce8f2;
+        --monitor-muted: #8fa5b7;
+        background: var(--monitor-bg);
+        border: 1px solid var(--monitor-border);
+        border-radius: 8px;
+        color: var(--monitor-text);
+        margin: 1rem 0;
+        overflow: hidden;
+    }
+
+    .performance-monitor__header,
+    .performance-monitor__chart-header {
+        align-items: center;
+        display: flex;
+        gap: 1rem;
+        justify-content: space-between;
+    }
+
+    .performance-monitor__header {
+        background: linear-gradient(100deg, #142331, #1b2e3d);
+        border-bottom: 1px solid var(--monitor-border);
+        padding: 1rem 1.25rem;
+    }
+
+    .performance-monitor__eyebrow {
+        color: #78a0bc;
+        font-size: .75rem;
+        letter-spacing: .12em;
+        margin-bottom: .25rem;
+        text-transform: uppercase;
+    }
+
+    .performance-monitor__title {
+        color: var(--monitor-text);
+        font-size: 1.25rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .performance-monitor__state {
+        align-items: center;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        display: inline-flex;
+        font-size: .8rem;
+        font-weight: 700;
+        gap: .55rem;
+        letter-spacing: .08em;
+        padding: .55rem .85rem;
+        white-space: nowrap;
+    }
+
+    .performance-monitor__state::before {
+        background: currentColor;
+        border-radius: 50%;
+        box-shadow: 0 0 10px currentColor;
+        content: "";
+        height: .55rem;
+        width: .55rem;
+    }
+
+    .performance-monitor__state--normal { background: #10382d; border-color: #22684f; color: #65e6b0; }
+    .performance-monitor__state--elevated { background: #453513; border-color: #8c6b22; color: #ffd36b; }
+    .performance-monitor__state--critical { background: #481d25; border-color: #a83949; color: #ff7787; }
+    .performance-monitor__state--waiting { background: #263340; border-color: #465b6d; color: #a8bac8; }
+
+    .performance-monitor__body { padding: 1rem 1.25rem 1.25rem; }
+
+    .performance-monitor__cards {
+        display: grid;
+        gap: .75rem;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin-bottom: 1rem;
+    }
+
+    .performance-monitor__card {
+        background: var(--monitor-panel);
+        border: 1px solid var(--monitor-border);
+        border-radius: 6px;
+        min-height: 92px;
+        padding: .85rem 1rem;
+    }
+
+    .performance-monitor__card-label {
+        color: var(--monitor-muted);
+        font-size: .78rem;
+        margin-bottom: .4rem;
+        text-transform: uppercase;
+    }
+
+    .performance-monitor__card-value {
+        color: var(--monitor-text);
+        font-size: 1.6rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 650;
+        line-height: 1.15;
+    }
+
+    .performance-monitor__card-value--warning { color: #ffd36b; }
+    .performance-monitor__card-value--danger { color: #ff7787; }
+
+    .performance-monitor__chart-panel {
+        background: var(--monitor-panel);
+        border: 1px solid var(--monitor-border);
+        border-radius: 6px;
+        padding: .85rem 1rem .5rem;
+    }
+
+    .performance-monitor__chart-title { color: var(--monitor-text); font-weight: 600; margin: 0; }
+    .performance-monitor__chart-description { color: var(--monitor-muted); font-size: .8rem; margin: .35rem 0 .65rem; }
+    .performance-monitor__chart-wrap { height: 230px; position: relative; }
+    .performance-monitor__chart-wrap canvas { height: 100%; width: 100%; }
+    .performance-monitor__no-data { color: var(--monitor-muted); left: 0; position: absolute; right: 0; text-align: center; top: 48%; }
+
+    .performance-monitor__legend {
+        color: var(--monitor-muted);
+        display: flex;
+        flex-wrap: wrap;
+        font-size: .76rem;
+        gap: .6rem 1.2rem;
+        padding: .25rem 0 .5rem;
+    }
+
+    .performance-monitor__legend-item { align-items: center; display: inline-flex; gap: .4rem; }
+    .performance-monitor__legend-dot { border-radius: 50%; height: .55rem; width: .55rem; }
+    .performance-monitor__legend-dot--normal { background: #45d6a2; }
+    .performance-monitor__legend-dot--elevated { background: #f1bd4b; }
+    .performance-monitor__legend-dot--critical { background: #f06476; }
+
+    .performance-monitor__connection {
+        color: var(--monitor-muted);
+        font-size: .76rem;
+        margin-top: .65rem;
+        text-align: right;
+    }
+
+    .performance-monitor__table .table { color: #dce8f2; margin-bottom: 0; }
+    .performance-monitor__table .table thead th { background: #1c2a37; border-color: #344654; color: #a9bfd0; }
+    .performance-monitor__table .table td { border-color: #2d4050; }
+    .performance-monitor__table .table tbody tr { background: #15212c; }
+    .performance-monitor__table .table tbody tr:nth-of-type(odd) { background: #192733; }
+    .performance-monitor__table .table tbody tr.performance-row--elevated { background: #463714; color: #ffe2a0; }
+    .performance-monitor__table .table tbody tr.performance-row--critical { background: #4a1e27; color: #ffc0c7; }
+
+    @@media (max-width: 767px) {
+        .performance-monitor__header { align-items: flex-start; flex-direction: column; }
+        .performance-monitor__cards { grid-template-columns: 1fr; }
+        .performance-monitor__chart-wrap { height: 190px; }
+    }
+</style>
+
 <div class="card card-default">
     <div class="card-header">
         @T("Plugins.Misc.PerformanceTrends.Configuration.Title")
@@ -28,12 +184,61 @@
             </div>
         </div>
 
-        <div id="connection-status" class="alert alert-secondary" role="status"></div>
+        <section class="performance-monitor" aria-label="@T("Plugins.Misc.PerformanceTrends.Configuration.Title")">
+            <div class="performance-monitor__header">
+                <div>
+                    <div class="performance-monitor__eyebrow">@T("Plugins.Misc.PerformanceTrends.Configuration.Monitor.Eyebrow")</div>
+                    <h2 class="performance-monitor__title">@T("Plugins.Misc.PerformanceTrends.Configuration.Title")</h2>
+                </div>
+                <div id="performance-state" class="performance-monitor__state performance-monitor__state--waiting"
+                     title="@T("Plugins.Misc.PerformanceTrends.Configuration.State.Hint")"
+                     data-normal="@T("Plugins.Misc.PerformanceTrends.Configuration.State.Normal")"
+                     data-elevated="@T("Plugins.Misc.PerformanceTrends.Configuration.State.Elevated")"
+                     data-critical="@T("Plugins.Misc.PerformanceTrends.Configuration.State.Critical")"
+                     data-waiting="@T("Plugins.Misc.PerformanceTrends.Configuration.State.Waiting")">
+                    @T("Plugins.Misc.PerformanceTrends.Configuration.State.Waiting")
+                </div>
+            </div>
+            <div class="performance-monitor__body">
+                <div class="performance-monitor__cards">
+                    <div class="performance-monitor__card">
+                        <div class="performance-monitor__card-label">@T("Plugins.Misc.PerformanceTrends.Configuration.Metric.Operations")</div>
+                        <div id="metric-operations" class="performance-monitor__card-value">0</div>
+                    </div>
+                    <div class="performance-monitor__card">
+                        <div class="performance-monitor__card-label">@T("Plugins.Misc.PerformanceTrends.Configuration.Metric.Errors")</div>
+                        <div id="metric-errors" class="performance-monitor__card-value">0</div>
+                    </div>
+                    <div class="performance-monitor__card">
+                        <div class="performance-monitor__card-label">@T("Plugins.Misc.PerformanceTrends.Configuration.Metric.SlowestP95")</div>
+                        <div id="metric-p95" class="performance-monitor__card-value">—</div>
+                    </div>
+                </div>
+
+                <div class="performance-monitor__chart-panel">
+                    <div class="performance-monitor__chart-header">
+                        <h3 class="performance-monitor__chart-title">@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.Title")</h3>
+                    </div>
+                    <p class="performance-monitor__chart-description">@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.Description")</p>
+                    <div class="performance-monitor__chart-wrap">
+                        <canvas id="latency-chart" role="img" aria-label="@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.Title")"></canvas>
+                        <div id="chart-no-data" class="performance-monitor__no-data" hidden>@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.NoData")</div>
+                    </div>
+                    <div class="performance-monitor__legend">
+                        <span class="performance-monitor__legend-item"><span class="performance-monitor__legend-dot performance-monitor__legend-dot--normal"></span>@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.Normal")</span>
+                        <span class="performance-monitor__legend-item"><span class="performance-monitor__legend-dot performance-monitor__legend-dot--elevated"></span>@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.Elevated")</span>
+                        <span class="performance-monitor__legend-item"><span class="performance-monitor__legend-dot performance-monitor__legend-dot--critical"></span>@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.Critical")</span>
+                    </div>
+                </div>
+                <div id="connection-status" class="performance-monitor__connection" role="status"></div>
+            </div>
+        </section>
+
         <div id="performance-empty" class="alert alert-info" hidden>
             @T("Plugins.Misc.PerformanceTrends.Configuration.Empty")
         </div>
 
-        <div class="table-responsive">
+        <div class="table-responsive performance-monitor__table">
             <table class="table table-bordered table-hover" id="performance-metrics">
                 <thead>
                     <tr>
@@ -59,22 +264,167 @@
         const body = document.querySelector('#performance-metrics tbody');
         const empty = document.getElementById('performance-empty');
         const status = document.getElementById('connection-status');
+        const state = document.getElementById('performance-state');
+        const operations = document.getElementById('metric-operations');
+        const errors = document.getElementById('metric-errors');
+        const p95Value = document.getElementById('metric-p95');
+        const canvas = document.getElementById('latency-chart');
+        const noData = document.getElementById('chart-no-data');
+        const context = canvas.getContext('2d');
         const liveUrl = '@Url.Action("Live", "PerformanceTrends", new { area = "Admin", windowHours = Model.WindowHours })';
         const connectedText = '@T("Plugins.Misc.PerformanceTrends.Configuration.LiveStatus.Connected")';
         const disconnectedText = '@T("Plugins.Misc.PerformanceTrends.Configuration.LiveStatus.Disconnected")';
+        const chartStartText = '@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.Start")';
+        const chartEndText = '@T("Plugins.Misc.PerformanceTrends.Configuration.Chart.End")';
         const categoryNames = {
             1: '@T("Plugins.Misc.PerformanceTrends.Results.Category.Storefront")',
             2: '@T("Plugins.Misc.PerformanceTrends.Results.Category.Admin")',
             3: '@T("Plugins.Misc.PerformanceTrends.Results.Category.ScheduledTask")'
         };
+        const samples = [];
+        const sampleLimit = 60;
+
+        function getHealthClass(milliseconds, hasErrors) {
+            if (hasErrors || milliseconds >= 3000)
+                return 'critical';
+
+            if (milliseconds >= 1000)
+                return 'elevated';
+
+            return 'normal';
+        }
+
+        function updateHealth(milliseconds, hasData, hasErrors) {
+            const healthClass = hasData ? getHealthClass(milliseconds, hasErrors) : hasErrors ? 'critical' : 'waiting';
+            state.className = 'performance-monitor__state performance-monitor__state--' + healthClass;
+            state.textContent = state.dataset[healthClass];
+            p95Value.textContent = hasData ? Math.round(milliseconds).toLocaleString() : '—';
+            p95Value.className = 'performance-monitor__card-value' +
+                (healthClass === 'critical' ? ' performance-monitor__card-value--danger' :
+                    healthClass === 'elevated' ? ' performance-monitor__card-value--warning' : '');
+        }
+
+        function drawChart() {
+            const bounds = canvas.getBoundingClientRect();
+            if (!bounds.width || !bounds.height)
+                return;
+
+            const scale = window.devicePixelRatio || 1;
+            canvas.width = Math.round(bounds.width * scale);
+            canvas.height = Math.round(bounds.height * scale);
+            context.setTransform(scale, 0, 0, scale, 0, 0);
+
+            const width = bounds.width;
+            const height = bounds.height;
+            const padding = { top: 12, right: 14, bottom: 25, left: 52 };
+            const plotWidth = width - padding.left - padding.right;
+            const plotHeight = height - padding.top - padding.bottom;
+            const maximum = Math.max(3000, ...samples.map(sample => sample.value));
+
+            context.clearRect(0, 0, width, height);
+            context.font = '11px Arial, sans-serif';
+            context.textBaseline = 'middle';
+
+            [0, 1000, 3000].forEach(function (threshold) {
+                const y = padding.top + plotHeight - Math.min(threshold / maximum, 1) * plotHeight;
+                context.beginPath();
+                context.strokeStyle = threshold === 3000 ? 'rgba(240, 100, 118, .65)' :
+                    threshold === 1000 ? 'rgba(241, 189, 75, .55)' : 'rgba(143, 165, 183, .2)';
+                context.setLineDash(threshold === 0 ? [] : [5, 5]);
+                context.moveTo(padding.left, y);
+                context.lineTo(width - padding.right, y);
+                context.stroke();
+                context.setLineDash([]);
+                context.fillStyle = '#8fa5b7';
+                context.fillText(threshold === 0 ? '0' : threshold >= 1000 ? (threshold / 1000) + 's' : threshold + 'ms', 4, y);
+            });
+
+            if (samples.length === 0) {
+                noData.hidden = false;
+                return;
+            }
+
+            noData.hidden = true;
+            const pointX = function (index) {
+                return samples.length === 1
+                    ? padding.left + plotWidth
+                    : padding.left + (index / (sampleLimit - 1)) * plotWidth;
+            };
+            const pointY = function (value) {
+                return padding.top + plotHeight - Math.min(value / maximum, 1) * plotHeight;
+            };
+
+            context.beginPath();
+            samples.forEach(function (sample, index) {
+                const x = pointX(index + sampleLimit - samples.length);
+                const y = pointY(sample.value);
+                if (index === 0)
+                    context.moveTo(x, y);
+                else
+                    context.lineTo(x, y);
+            });
+            const lastX = pointX(sampleLimit - 1);
+            context.lineTo(lastX, padding.top + plotHeight);
+            context.lineTo(pointX(sampleLimit - samples.length), padding.top + plotHeight);
+            context.closePath();
+            const gradient = context.createLinearGradient(0, padding.top, 0, padding.top + plotHeight);
+            gradient.addColorStop(0, 'rgba(47, 181, 255, .32)');
+            gradient.addColorStop(1, 'rgba(47, 181, 255, .015)');
+            context.fillStyle = gradient;
+            context.fill();
+
+            context.beginPath();
+            samples.forEach(function (sample, index) {
+                const x = pointX(index + sampleLimit - samples.length);
+                const y = pointY(sample.value);
+                if (index === 0)
+                    context.moveTo(x, y);
+                else
+                    context.lineTo(x, y);
+            });
+            const latest = samples[samples.length - 1];
+            context.strokeStyle = latest.value >= 3000 ? '#f06476' : latest.value >= 1000 ? '#f1bd4b' : '#45d6a2';
+            context.lineWidth = 2.5;
+            context.lineJoin = 'round';
+            context.stroke();
+
+            context.fillStyle = '#8fa5b7';
+            context.textAlign = 'left';
+            context.fillText(chartStartText, padding.left, height - 8);
+            context.textAlign = 'right';
+            context.fillText(chartEndText, width - padding.right, height - 8);
+            context.textAlign = 'left';
+        }
 
         function render(snapshot) {
-            body.replaceChildren();
             const metrics = snapshot.metrics || [];
+            const requestMetrics = metrics.filter(metric => metric.category !== 3);
+            const totalOperations = metrics.reduce((total, metric) => total + metric.count, 0);
+            const totalErrors = metrics.reduce((total, metric) => total + metric.errorCount, 0);
+            const highestP95 = requestMetrics.reduce((highest, metric) => Math.max(highest, metric.p95Milliseconds), 0);
+
+            operations.textContent = totalOperations.toLocaleString();
+            errors.textContent = totalErrors.toLocaleString();
+            errors.className = 'performance-monitor__card-value' + (totalErrors > 0 ? ' performance-monitor__card-value--danger' : '');
+            updateHealth(highestP95, requestMetrics.length > 0, totalErrors > 0);
+
+            if (requestMetrics.length > 0) {
+                samples.push({ value: highestP95, observedOnUtc: snapshot.generatedOnUtc });
+                if (samples.length > sampleLimit)
+                    samples.shift();
+            }
+            drawChart();
+
+            body.replaceChildren();
             empty.hidden = metrics.length > 0;
 
             metrics.forEach(function (metric) {
                 const row = document.createElement('tr');
+                if (metric.category !== 3 && metric.p95Milliseconds >= 3000)
+                    row.classList.add('performance-row--critical');
+                else if (metric.category !== 3 && metric.p95Milliseconds >= 1000)
+                    row.classList.add('performance-row--elevated');
+
                 [categoryNames[metric.category], metric.name, metric.count, metric.errorCount,
                     metric.averageMilliseconds.toFixed(1), metric.medianMilliseconds.toFixed(1),
                     metric.p95Milliseconds.toFixed(1), metric.maximumMilliseconds,
@@ -96,5 +446,6 @@
             render(JSON.parse(event.data));
         };
         events.onerror = function () { status.textContent = disconnectedText; };
+        window.addEventListener('resize', drawChart);
     })();
 </script>

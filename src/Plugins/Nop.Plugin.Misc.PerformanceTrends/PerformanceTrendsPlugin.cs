@@ -43,7 +43,30 @@ public class PerformanceTrendsPlugin : BasePlugin, IMiscPlugin
     /// </summary>
     public override async Task InstallAsync()
     {
-        await _localizationService.AddOrUpdateLocaleResourceAsync(new Dictionary<string, string>
+        await UpdateLocaleResourcesAsync();
+
+        await base.InstallAsync();
+    }
+
+    /// <summary>
+    /// Applies plugin updates and refreshes locale resources for existing installations
+    /// </summary>
+    /// <param name="currentVersion">Currently installed plugin version</param>
+    /// <param name="targetVersion">Plugin version being installed</param>
+    public override async Task UpdateAsync(string currentVersion, string targetVersion)
+    {
+        // Keep resource changes available to merchants who already installed an earlier plugin version.
+        await UpdateLocaleResourcesAsync();
+
+        await base.UpdateAsync(currentVersion, targetVersion);
+    }
+
+    /// <summary>
+    /// Adds or updates the plugin's default locale resources
+    /// </summary>
+    private Task UpdateLocaleResourcesAsync()
+    {
+        return _localizationService.AddOrUpdateLocaleResourceAsync(new Dictionary<string, string>
         {
             [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Title"] = "Performance trends",
             [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Description"] = "Review storefront and admin request and MVC action timings alongside scheduled-task performance.",
@@ -55,6 +78,23 @@ public class PerformanceTrendsPlugin : BasePlugin, IMiscPlugin
             [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Window.24Hours"] = "Last 24 hours",
             [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.LiveStatus.Connected"] = "Live updates connected",
             [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.LiveStatus.Disconnected"] = "Live updates disconnected",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.State.Normal"] = "NORMAL",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.State.Elevated"] = "ELEVATED",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.State.Critical"] = "CRITICAL",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.State.Waiting"] = "WAITING FOR DATA",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.State.Hint"] = "Health state uses the slowest request or MVC action 95th percentile in the selected time window: elevated at 1,000 ms, critical at 3,000 ms, or critical when a server error is recorded.",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Monitor.Eyebrow"] = "Live system telemetry",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Metric.Operations"] = "Measurement samples",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Metric.Errors"] = "Recorded error events",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Metric.SlowestP95"] = "Slowest request/action P95",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Chart.Title"] = "Live latency signal",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Chart.Description"] = "Highest request or MVC action P95, sampled every 15 seconds. Each sample summarizes the selected time window.",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Chart.NoData"] = "Waiting for request measurements",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Chart.Normal"] = "Normal: under 1,000 ms",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Chart.Elevated"] = "Elevated: 1,000–2,999 ms",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Chart.Critical"] = "Critical: 3,000 ms or more",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Chart.Start"] = "15 minutes ago",
+            [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Chart.End"] = "Now",
             [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.Empty"] = "No performance measurements have been collected for this time window yet.",
             [$"{PerformanceTrendsDefaults.ResourcePrefix}.Configuration.CorrelationNote"] = "Scheduled-task activity and request slowdowns are shown together for investigation. Overlap does not by itself prove cause.",
             [$"{PerformanceTrendsDefaults.ResourcePrefix}.Results.Category"] = "Activity type",
@@ -70,8 +110,6 @@ public class PerformanceTrendsPlugin : BasePlugin, IMiscPlugin
             [$"{PerformanceTrendsDefaults.ResourcePrefix}.Results.Maximum"] = "Maximum (ms)",
             [$"{PerformanceTrendsDefaults.ResourcePrefix}.Results.LastObserved"] = "Last observed (UTC)"
         });
-
-        await base.InstallAsync();
     }
 
     /// <summary>
